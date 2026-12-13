@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Envelope</title>
+<style>
+:root { --rose: #c85f8a; --paper: #fffaf3; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fdf1f5; }
+#card { width: min(320px, 90vw); height: 312px; display: flex; flex-direction: column; justify-content: flex-end; }
+button.envelope { display: block; width: 100%; border: 0; padding: 0; background: none; font: inherit; }
+.envelope {
+  position: relative;
+  isolation: isolate;
+  height: 200px;
+  cursor: pointer;
+  transition: margin-top 0.6s ease 0.3s;
+}
+
+.env-back,
+.env-paper,
+.env-pocket,
+.env-flap {
+  position: absolute;
+}
+
+.env-back {
+  inset: 0;
+  z-index: 1;
+  border-radius: 14px;
+  background: #d9bda8;
+}
+
+.env-paper {
+  left: 7%;
+  right: 7%;
+  top: 14px;
+  bottom: 10px;
+  z-index: 2;
+  padding-top: 18px;
+  text-align: center;
+  font-size: 1.5rem;
+  color: var(--rose);
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(180deg, transparent, transparent 19px, rgba(122, 45, 77, 0.08) 20px),
+    var(--paper);
+  box-shadow: 0 -4px 14px rgba(124, 63, 86, 0.12);
+  transition: transform 0.45s ease;
+}
+
+.env-pocket {
+  inset: 0;
+  z-index: 3;
+  border-radius: 0 0 14px 14px;
+  background:
+    linear-gradient(to top right, transparent 49.6%, rgba(112, 68, 80, 0.16) 50%, transparent 50.4%) left bottom / 50% 70% no-repeat,
+    linear-gradient(to top left, transparent 49.6%, rgba(112, 68, 80, 0.16) 50%, transparent 50.4%) right bottom / 50% 70% no-repeat,
+    linear-gradient(180deg, #f9efe8 0%, #ebd7c5 100%);
+  clip-path: polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%);
+}
+
+.env-flap {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 58%;
+  z-index: 4;
+  background: linear-gradient(180deg, #efdccd 0%, #e2c6b0 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  transform: perspective(700px) rotateX(0deg);
+  /* closing: wait for the paper to slide back in */
+  transition: transform 0.55s ease 0.4s, z-index 0s linear 0.67s;
+}
+
+.seal {
+  position: absolute;
+  left: calc(50% - 26px);
+  top: calc(58% - 34px);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #d66d93, #8f365c);
+  color: #fff;
+  font-size: 1.4rem;
+  box-shadow: 0 4px 10px rgba(90, 30, 55, 0.3);
+  z-index: 5;
+  transition: opacity 0.25s ease 0.8s, transform 0.25s ease 0.8s;
+}
+
+.is-open .envelope {
+  margin-top: 112px;
+  transition-delay: 0.15s;
+}
+
+.is-open .seal {
+  opacity: 0;
+  transform: scale(1.6) rotate(-20deg);
+  transition-delay: 0s;
+}
+
+.is-open .env-flap {
+  z-index: 1;
+  transform: perspective(700px) rotateX(180deg);
+  transition: transform 0.55s ease 0.2s, z-index 0s linear 0.47s;
+}
+
+.is-open .env-paper {
+  transform: translateY(-88px);
+  transition: transform 0.6s cubic-bezier(.22,.75,.25,1) 0.75s;
+}
+
+/* the sheet is built from 176px sections; each holds 8 lines of 22px */
+.env-paper { padding: 0; background: none; }
+.panel { position: absolute; left: 0; width: 100%; height: 176px; overflow: hidden; background: var(--paper); transform-origin: top center; }
+.panel:first-child { border-radius: 10px 10px 0 0; }
+.panel:last-child { border-radius: 0 0 10px 10px; }
+.panel:only-child { border-radius: 10px; }
+.panel + .panel { visibility: hidden; transform: perspective(900px) rotateX(-90deg); background: linear-gradient(rgba(122,45,77,0.12), transparent 14px), var(--paper);
+  transition: transform 0.35s ease, visibility 0s linear 0.35s; }
+.unfolded .panel + .panel { visibility: visible; transform: perspective(900px) rotateX(0deg);
+  transition: transform 0.35s ease calc((var(--i) - 1) * 0.3s), visibility 0s linear calc((var(--i) - 1) * 0.3s); }
+.text { position: absolute; left: 0; right: 0; padding: 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; font: 16px/22px Georgia, serif; color: #7a2d4d; }
+/* a long letter shows a folded edge */
+.folded-letter:not(.unfolded) .panel:first-child { box-shadow: inset 0 5px var(--paper), inset 0 7px #d9bda8, inset 0 11px var(--paper), inset 0 13px #d9bda8; }
+.is-open .env-paper { cursor: pointer; }
+.is-open.is-front .env-paper { animation: paper-front 0.9s ease forwards; }
+.is-open.was-front .env-paper { animation: paper-back 0.9s ease forwards; }
+/* slide up and out first, then switch layers and come down in front */
+@keyframes paper-front {
+  0% { transform: translateY(-88px); z-index: 2; }
+  49% { transform: translateY(-190px); z-index: 2; }
+  50% { transform: translateY(-190px); z-index: 6; }
+  100% { transform: translateY(-30px) scale(1.08); z-index: 6; }
+}
+@keyframes paper-back {
+  0% { transform: translateY(-30px) scale(1.08); z-index: 6; }
+  50% { transform: translateY(-190px); z-index: 6; }
+  51% { transform: translateY(-190px); z-index: 2; }
+  100% { transform: translateY(-88px); z-index: 2; }
+}
+/* only a heart shows until the letter is tapped */
+.text { opacity: 0; transition: opacity 0.15s; }
+.is-front .text { opacity: 1; transition: opacity 0.2s ease 0.45s; }
+.panel:first-child::after { content: "\2764"; position: absolute; top: 22px; left: 0; right: 0; text-align: center; font: 16px/22px Georgia, serif; color: #7a2d4d; transition: opacity 0.2s ease 0.45s; }
+.is-front .panel:first-child::after { opacity: 0; }
+/* once tapped, the sheet is cut to the length of the letter */
+.env-paper { box-shadow: none; filter: drop-shadow(0 -3px 8px rgba(124, 63, 86, 0.15)); }
+.panel:only-child { transition: height 0.35s ease; }
+.unfolded .panel:last-child { height: var(--fit); }
+@media (prefers-reduced-motion: reduce) { #card * { transition: none !important; animation-duration: 0.01s !important; } }
+</style>
+</head>
+<body>
+<div id="card">
+  <button type="button" class="envelope" aria-label="Open or close the envelope" aria-expanded="false">
+    <span class="env-back"></span>
+    <span class="env-paper"></span>
+    <span class="env-pocket"></span>
+    <span class="env-flap"></span>
+    <span class="seal">&#10084;</span>
+  </button>
+</div>
+<script>
+// Write your letter here. It works out by itself whether it needs to fold.
+const letter = `Hello!
+
+I wanted to write you something a little longer this time. When the days feel heavy, I hope you remember how much you have already gotten through.
+
+Take a breath. Drink some water. Be as kind to yourself as you are to everyone else.
+
+I am always cheering for you, even when I am not there to say it out loud.
+
+With all my love,
+Me`;
+
+const HEIGHT = 176;
+const card = document.getElementById('card');
+const envelope = card.querySelector('.envelope');
+const paper = card.querySelector('.env-paper');
+let busy = false;
+
+function makePanel(i) {
+  const panel = document.createElement('span');
+  panel.className = 'panel';
+  panel.style.top = i * HEIGHT + 'px';
+  panel.style.setProperty('--i', i);
+  const text = document.createElement('span');
+  text.className = 'text';
+  text.style.top = 22 - i * HEIGHT + 'px';
+  text.textContent = '\u2764\n' + letter.trim();
+  panel.append(text);
+  paper.append(panel);
+  return text;
+}
+
+// measure the letter, then add as many sections as it needs
+const length = makePanel(0).offsetHeight + 44;   // text plus top and bottom margin
+const sections = Math.ceil(length / HEIGHT);
+for (let i = 1; i < sections; i++) makePanel(i);
+paper.lastElementChild.style.setProperty('--fit', Math.max(length - (sections - 1) * HEIGHT, 44) + 'px');
+card.classList.toggle('folded-letter', sections > 1);
+const unfoldTime = sections > 1 ? (sections - 2) * 300 + 350 : 0;
+
+envelope.addEventListener('click', (event) => {
+  if (busy) return;
+  if (card.classList.contains('is-front')) {
+    // fold it up first, then put it back inside
+    busy = true;
+    card.classList.remove('unfolded');
+    setTimeout(() => { card.classList.replace('is-front', 'was-front'); busy = false; }, sections > 1 ? 350 : 0);
+  } else if (card.classList.contains('is-open') && paper.contains(event.target)) {
+    // bring it to the front, then unfold
+    busy = true;
+    card.classList.remove('was-front');
+    card.classList.add('is-front');
+    setTimeout(() => {
+      card.classList.add('unfolded');
+      setTimeout(() => { busy = false; }, unfoldTime);
+    }, 900);
+  } else {
+    card.classList.remove('was-front');
+    envelope.setAttribute('aria-expanded', card.classList.toggle('is-open'));
+  }
+});
+</script>
+</body>
+</html>

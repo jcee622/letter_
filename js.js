@@ -60,6 +60,7 @@ function getSharedLetter() {
 function getShareUrl(letter) {
   const sharePath = window.location.pathname.replace(/[^/]*$/, 'recipient.html');
   const plainLetter = {
+    id: letter.id,
     recipient: letter.recipient,
     sender: letter.sender,
     occasion: letter.occasion,
@@ -156,36 +157,57 @@ function createParagraphs(text) {
 
 function bindLetterCard(card, letter) {
   const envelope = card.querySelector('.envelope');
-  const button = card.querySelector('button');
   const copyLinkButton = card.querySelector('.copy-link');
+  const paper = card.querySelector('.env-paper');
+  let busy = false;
 
   const toggleCard = () => {
     const isOpen = card.classList.contains('is-open');
 
     document.querySelectorAll('.letter-card').forEach((item) => {
-      item.classList.remove('is-open');
-      const itemButton = item.querySelector('button');
-      if (itemButton) itemButton.textContent = 'Open letter';
+      item.classList.remove('is-open', 'is-front', 'was-front', 'unfolded');
+      const itemEnvelope = item.querySelector('.envelope');
+      if (itemEnvelope) itemEnvelope.setAttribute('aria-expanded', 'false');
     });
 
     if (!isOpen) {
       card.classList.add('is-open');
-      if (button) button.textContent = 'Close letter';
+      envelope.setAttribute('aria-expanded', 'true');
     }
   };
 
   if (envelope) {
-    envelope.addEventListener('click', toggleCard);
-  }
+    envelope.addEventListener('click', (event) => {
+      if (busy) return;
 
-  if (button) {
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      toggleCard();
+      if (card.classList.contains('is-front')) {
+        busy = true;
+        card.classList.remove('unfolded');
+        const sectionCount = card.querySelectorAll('.panel').length;
+        setTimeout(() => {
+          card.classList.replace('is-front', 'was-front');
+          busy = false;
+        }, sectionCount > 1 ? 350 : 0);
+      } else if (card.classList.contains('is-open') && paper.contains(event.target)) {
+        busy = true;
+        card.classList.remove('was-front');
+        card.classList.add('is-front');
+        const sectionCount = card.querySelectorAll('.panel').length;
+        const unfoldTime = sectionCount > 1 ? (sectionCount - 2) * 300 + 350 : 0;
+        setTimeout(() => {
+          card.classList.add('unfolded');
+          setTimeout(() => {
+            busy = false;
+          }, unfoldTime);
+        }, 900);
+      } else {
+        card.classList.remove('was-front');
+        toggleCard();
+      }
     });
   }
 
-  if (copyLinkButton && !isRecipientPage) {
+  if (copyLinkButton) {
     copyLinkButton.addEventListener('click', async (event) => {
       event.stopPropagation();
       const shareUrl = getShareUrl(letter);
@@ -206,6 +228,46 @@ function bindLetterCard(card, letter) {
   }
 }
 
+function buildFoldedLetter(card, letterText) {
+  const paper = card.querySelector('.env-paper');
+  const panelHeight = 176;
+
+  function makePanel(index) {
+    const panel = document.createElement('span');
+    panel.className = 'panel';
+    panel.style.top = `${index * panelHeight}px`;
+    panel.style.setProperty('--i', index);
+
+    const text = document.createElement('span');
+    text.className = 'text';
+    text.style.top = `${22 - index * panelHeight}px`;
+    text.textContent = `❤\n${letterText}`;
+
+    panel.appendChild(text);
+    paper.appendChild(panel);
+    return text;
+  }
+
+  const letterLength = makePanel(0).offsetHeight + 44;
+  const sectionCount = Math.ceil(letterLength / panelHeight);
+  for (let index = 1; index < sectionCount; index++) makePanel(index);
+
+  paper.lastElementChild.style.setProperty(
+    '--fit',
+    `${Math.max(letterLength - (sectionCount - 1) * panelHeight, 44)}px`
+  );
+  card.classList.toggle('folded-letter', sectionCount > 1);
+}
+
+function getLetterText(letter) {
+  const recipient = (letter.recipient || 'Boss').trim() || 'Boss';
+  const sender = (letter.sender || 'Your person').trim() || 'Your person';
+  const message = (letter.message || 'I love you more than words could ever say.').trim()
+    || 'I love you more than words could ever say.';
+
+  return `My dearest ${recipient},\n\n${message}\n\nWith all my love,\n${sender}`;
+}
+
 function buildLetterCard(letter) {
   const card = document.createElement('article');
   card.className = 'letter-card';
@@ -216,23 +278,17 @@ function buildLetterCard(letter) {
   const safeOccasion = (letter.occasion || 'Open when').trim() || 'Open when';
   const safeMessage = (letter.message || 'I love you more than words could ever say.').trim() || 'I love you more than words could ever say.';
 
-  const actionMarkup = isRecipientPage
-    ? ''
-    : `<div class="card-actions"><button type="button" class="copy-link" data-letter-id="${escapeHtml(letter.id)}">Copy Link</button></div>`;
+  const actionMarkup = `<div class="card-actions"><button type="button" class="copy-link" data-letter-id="${escapeHtml(letter.id)}">Copy Link</button></div>`;
 
   card.innerHTML = `
-    <div class="envelope">
-      <div class="seal">❤</div>
-      <div class="label-tag">${escapeHtml(safeOccasion)}</div>
-      <h2>${escapeHtml(safeRecipient)}</h2>
-      <button type="button">Open letter</button>
-    </div>
-
-    <div class="letter-content">
-      <p>My dearest ${escapeHtml(safeRecipient)},</p>
-      ${createParagraphs(safeMessage)}
-      <p class="signature">With all my love,<br />${escapeHtml(safeSender)}</p>
-    </div>
+    <button type="button" class="envelope" aria-label="Open or close the envelope" aria-expanded="false">
+      <span class="env-back"></span>
+      <span class="env-paper"></span>
+      <span class="env-pocket"></span>
+      <span class="env-flap"></span>
+      <span class="seal">❤</span>
+      <span class="open-label">${escapeHtml(safeOccasion)} · ${escapeHtml(safeRecipient)}</span>
+    </button>
 
     ${actionMarkup}
   `;
@@ -245,7 +301,9 @@ function renderLetterCards(letters) {
   lettersGrid.innerHTML = '';
 
   letters.forEach((letter) => {
-    lettersGrid.appendChild(buildLetterCard(letter));
+    const card = buildLetterCard(letter);
+    lettersGrid.appendChild(card);
+    buildFoldedLetter(card, getLetterText(letter));
   });
 }
 
@@ -339,6 +397,8 @@ async function renderLetters() {
   const sharedLetter = getSharedLetter();
   const sharedLetters = await getSharedLetters();
   const linkLetters = sharedLetters?.length ? sharedLetters : (sharedLetter ? [sharedLetter] : null);
+
+  lettersGrid.classList.toggle('single-letter', Boolean(sharedLetter));
 
   if (linkLetters) {
     renderLetterCards(linkLetters);
