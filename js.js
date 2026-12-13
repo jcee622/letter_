@@ -44,29 +44,58 @@ function normalizeLetters(list) {
   }));
 }
 
-function getSharedLetter() {
+async function getSharedLetter() {
   const encodedLetter = new URLSearchParams(window.location.search).get('letter');
 
   if (!encodedLetter) return null;
 
   try {
-    return normalizeLetters([JSON.parse(encodedLetter)])[0];
+    const decodedLetter = /^[{\[]/.test(encodedLetter.trim())
+      ? encodedLetter
+      : await decompressText(encodedLetter);
+    const parsedLetter = JSON.parse(decodedLetter);
+    const letter = Array.isArray(parsedLetter)
+      ? {
+          recipient: parsedLetter[0],
+          sender: parsedLetter[1],
+          occasion: parsedLetter[2],
+          message: parsedLetter[3]
+        }
+      : parsedLetter;
+
+    return normalizeLetters([letter])[0];
   } catch (error) {
     console.warn('Could not read shared letter:', error);
     return null;
   }
 }
 
-function getShareUrl(letter) {
+async function compressText(text) {
+  if (!('CompressionStream' in window)) return text;
+
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate'));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+async function getShareUrl(letter) {
   const sharePath = window.location.pathname.replace(/[^/]*$/, 'recipient.html');
-  const plainLetter = {
-    id: letter.id,
-    recipient: letter.recipient,
-    sender: letter.sender,
-    occasion: letter.occasion,
-    message: letter.message
-  };
-  return `${window.location.origin}${sharePath}?letter=${encodeURIComponent(JSON.stringify(plainLetter))}`;
+  const compactLetter = [
+    letter.recipient,
+    letter.sender,
+    letter.occasion,
+    letter.message
+  ];
+  const compressedLetter = await compressText(JSON.stringify(compactLetter));
+  return `${window.location.origin}${sharePath}?letter=${encodeURIComponent(compressedLetter)}`;
 }
 
 async function decompressText(encodedText) {
@@ -210,7 +239,7 @@ function bindLetterCard(card, letter) {
   if (copyLinkButton) {
     copyLinkButton.addEventListener('click', async (event) => {
       event.stopPropagation();
-      const shareUrl = getShareUrl(letter);
+      const shareUrl = await getShareUrl(letter);
 
       try {
         await navigator.clipboard.writeText(shareUrl);
@@ -394,7 +423,7 @@ async function initializeFirebase() {
 }
 
 async function renderLetters() {
-  const sharedLetter = getSharedLetter();
+  const sharedLetter = await getSharedLetter();
   const sharedLetters = await getSharedLetters();
   const linkLetters = sharedLetters?.length ? sharedLetters : (sharedLetter ? [sharedLetter] : null);
 
