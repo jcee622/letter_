@@ -107,19 +107,7 @@ async function compressText(text) {
 
 async function getShareUrl(letter) {
   const sharePath = window.location.pathname.replace(/[^/]*$/, 'recipient.html');
-  const compactLetter = [
-    letter.recipient,
-    letter.sender,
-    letter.occasion,
-    letter.message,
-    letter.category,
-    letter.theme,
-    '',
-    '',
-    letter.id
-  ];
-  const compressedLetter = await compressText(JSON.stringify(compactLetter));
-  return `${window.location.origin}${sharePath}?letter=${encodeURIComponent(compressedLetter)}`;
+  return `${window.location.origin}${sharePath}?id=${encodeURIComponent(letter.id)}`;
 }
 
 async function decompressText(encodedText) {
@@ -601,7 +589,7 @@ function setupAuth() {
 
 async function initializeFirebase() {
   try {
-    firebaseSdk = await import('./firebase.js?v=16');
+    firebaseSdk = await import('./firebase.js?v=17');
   } catch (error) {
     console.error('Firebase could not be initialized:', error);
     showGridMessage('Firebase could not be loaded.');
@@ -614,22 +602,33 @@ async function initializeFirebase() {
   if (!isRecipientPage) setupAuth();
 }
 
-async function renderLetters() {
-  const sharedLetter = await getSharedLetter();
-  const sharedLetters = await getSharedLetters();
-  const linkLetters = sharedLetters?.length ? sharedLetters : (sharedLetter ? [sharedLetter] : null);
-
-  lettersGrid.classList.toggle('single-letter', Boolean(sharedLetter));
-
-  if (linkLetters) {
-    renderLetterCards(linkLetters);
-    applyRecipientPresentation(linkLetters[0]);
-    return;
+async function loadLetterById(id) {
+  const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/letters/${encodeURIComponent(id)}?key=${FIREBASE_API_KEY}`;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const document = await response.json();
+    const letter = Object.fromEntries(
+      Object.entries(document.fields || {}).map(([key, value]) => [
+        key,
+        parseFirestoreValue(value)
+      ])
+    );
+    letter.id = id;
+    return normalizeLetters([letter])[0];
+  } catch (error) {
+    console.warn('Could not load letter by id:', error);
+    return null;
   }
-
-  showGridMessage('No letter link found.');
 }
 
+async function renderLetters() {
+  const letterId = new URLSearchParams(window.location.search).get('id');
+  const idLetter = letterId ? await loadLetterById(letterId) : null;
+  const sharedLetter = idLetter || await getSharedLetter();
+  const sharedLetters = await getSharedLetters();
+  const linkLetters = sharedLetters?.length ? sharedLetters : (sharedLetter ? [sharedLetter] : null);
+}
 if (clearDraftButton) {
   clearDraftButton.addEventListener('click', clearDraft);
 }
@@ -701,12 +700,17 @@ if (letterForm) {
     submitButton.disabled = true;
     setAuthError('');
     try {
+      const letterData = {
+        ...newLetter,
+        createdAt: firebaseSdk.serverTimestamp()
+      };
       await firebaseSdk.setDoc(
         firebaseSdk.doc(firebaseSdk.db, 'users', currentUser.uid, 'letters', newId),
-        {
-          ...newLetter,
-          createdAt: firebaseSdk.serverTimestamp()
-        }
+        letterData
+      );
+      await firebaseSdk.setDoc(
+        firebaseSdk.doc(firebaseSdk.db, 'letters', newId),
+        letterData
       );
       localStorage.removeItem(DRAFT_KEY);
       if (storageStatus) storageStatus.textContent = 'Saved online. It now shows on the recipient page.';
@@ -724,14 +728,4 @@ if (letterForm) {
       submitButton.disabled = false;
     }
   });
-}
-
-restoreDraft();
-resizeMessageBox();
-
-if (isRecipientPage) {
-  renderLetters();
-} else {
-  showGridMessage('Loading letters...');
-  initializeFirebase();
 }
