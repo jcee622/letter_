@@ -617,10 +617,6 @@ function startLegacyLettersListener() {
 function setupAuth() {
   if (signInButton) signInButton.disabled = false;
 
-  firebaseSdk.getRedirectResult(firebaseSdk.auth).catch((error) => {
-    setAuthError(error.message);
-  });
-
   firebaseSdk.onAuthStateChanged(firebaseSdk.auth, (user) => {
     currentUser = user;
     if (signInButton) signInButton.hidden = Boolean(user);
@@ -773,7 +769,7 @@ if (signInButton) {
     setAuthError('');
     signInButton.disabled = true;
     try {
-      await firebaseSdk.signInWithRedirect(
+      await firebaseSdk.signInWithPopup(
         firebaseSdk.auth,
         new firebaseSdk.GoogleAuthProvider()
       );
