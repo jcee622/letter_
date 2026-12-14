@@ -11,6 +11,8 @@ let pendingPhotoFile = null;
 let pendingAudioFile = null;
 let mediaRecorder = null;
 let recordingChunks = [];
+const FIREBASE_PROJECT_ID = 'open-when-letters-a64ec';
+const FIREBASE_API_KEY = 'AIzaSyC7vpHLps98cKuhHs6HCxX1QW9UalZhWAE';
 
 function generateLetterId() {
   if (window.crypto && typeof window.crypto.randomUUID === 'function') {
@@ -566,6 +568,54 @@ function mergeSavedLetters() {
     renderLetterCards(normalizeLetters(letters));
   }
 
+  function parseFirestoreValue(value) {
+    if (!value) return '';
+    if ('stringValue' in value) return value.stringValue;
+    if ('integerValue' in value) return Number(value.integerValue);
+    if ('doubleValue' in value) return Number(value.doubleValue);
+    if ('booleanValue' in value) return value.booleanValue;
+    if ('timestampValue' in value) return value.timestampValue;
+    if ('arrayValue' in value) {
+      return (value.arrayValue.values || []).map(parseFirestoreValue);
+    }
+    if ('mapValue' in value) {
+      return Object.fromEntries(
+        Object.entries(value.mapValue.fields || {}).map(([key, item]) => [
+          key,
+          parseFirestoreValue(item)
+        ])
+      );
+    }
+    return '';
+  }
+
+  async function loadLegacyLettersViaRest() {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/letters?key=${FIREBASE_API_KEY}`;
+
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Firestore returned ${response.status}.`);
+      }
+
+      const data = await response.json();
+      legacyLetters = (data.documents || []).map((document) => {
+        const letter = Object.fromEntries(
+          Object.entries(document.fields || {}).map(([key, value]) => [
+            key,
+            parseFirestoreValue(value)
+          ])
+        );
+        letter.id = document.name.split('/').pop();
+        return letter;
+      });
+      mergeSavedLetters();
+    } catch (error) {
+      console.error('Could not load existing letters through the REST fallback:', error);
+      setAuthError(`Firebase error: ${error.message}`);
+    }
+  }
+
   if (storageStatus) {
     storageStatus.textContent = 'Letters are saved online and shown on the recipient page.';
   }
@@ -611,7 +661,10 @@ function startLegacyLettersListener() {
   }, (error) => {
     console.error('Could not load existing letters:', error);
     setAuthError(`Firebase error: ${error.message}`);
+    loadLegacyLettersViaRest();
   });
+
+  loadLegacyLettersViaRest();
 }
 
 function setupAuth() {
