@@ -376,41 +376,107 @@ function bindLetterCard(card, letter) {
   if (copyLinkButton) {
     copyLinkButton.addEventListener('click', async (event) => {
       event.stopPropagation();
-      copyLinkButton.textContent = 'Copying…';
-      const shareUrlPromise = getShareUrl(letter);
+      copyLinkButton.disabled = true;
+      copyLinkButton.textContent = 'Getting link…';
 
+      let shareUrl;
       try {
-        if (window.ClipboardItem && navigator.clipboard?.write) {
-          // Safari only allows copying during the tap itself, so hand it a
-          // promise for the link instead of waiting for Firebase first.
-          await navigator.clipboard.write([
-            new ClipboardItem({
-              'text/plain': shareUrlPromise.then((url) => new Blob([url], { type: 'text/plain' }))
-            })
-          ]);
-        } else {
-          await navigator.clipboard.writeText(await shareUrlPromise);
-        }
-        copyLinkButton.textContent = 'Copied!';
-        setTimeout(() => {
-          copyLinkButton.textContent = 'Copy Link';
-        }, 1200);
+        shareUrl = await getShareUrl(letter);
       } catch (error) {
-        try {
-          await navigator.clipboard.writeText(await shareUrlPromise);
-          copyLinkButton.textContent = 'Copied!';
-        } catch (fallbackError) {
-          // Last resort: show the link so it can be copied by hand.
-          window.prompt('Copy this link:', await shareUrlPromise);
-          copyLinkButton.textContent = 'Copy Link';
-          return;
-        }
-        setTimeout(() => {
-          copyLinkButton.textContent = 'Copy Link';
-        }, 1200);
+        console.error('Could not create the link:', error);
+        copyLinkButton.textContent = 'Try again';
+        copyLinkButton.disabled = false;
+        return;
       }
+
+      const copied = await copyText(shareUrl);
+      showShareBox(card, shareUrl, copied);
+      copyLinkButton.textContent = copied ? 'Copied!' : 'Copy Link';
+      copyLinkButton.disabled = false;
+      setTimeout(() => {
+        copyLinkButton.textContent = 'Copy Link';
+      }, 1500);
     });
   }
+}
+
+// Copy text to the clipboard, using the old selection trick when the
+// Clipboard API is missing or blocked (e.g. Safari after an await).
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (error) {
+    // fall through to the legacy method
+  }
+
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.top = '-1000px';
+  document.body.appendChild(field);
+  field.select();
+  field.setSelectionRange(0, text.length);
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch (error) {
+    copied = false;
+  }
+  field.remove();
+  return copied;
+}
+
+// Show the link under the letter with its own Copy (and Share on phones)
+// buttons. Tapping these is a fresh tap, so copying always works.
+function showShareBox(card, shareUrl, alreadyCopied) {
+  let box = card.querySelector('.share-box');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'share-box';
+    box.innerHTML = `
+      <input class="share-url" type="text" readonly aria-label="Letter link" />
+      <div class="share-buttons">
+        <button type="button" class="share-copy">Copy</button>
+        <button type="button" class="share-native" hidden>Share</button>
+        <button type="button" class="share-close" aria-label="Close">✕</button>
+      </div>
+      <p class="share-status" aria-live="polite"></p>`;
+    card.appendChild(box);
+
+    const input = box.querySelector('.share-url');
+    const status = box.querySelector('.share-status');
+    box.addEventListener('click', (event) => event.stopPropagation());
+    input.addEventListener('focus', () => input.select());
+    box.querySelector('.share-copy').addEventListener('click', async () => {
+      input.focus();
+      input.select();
+      input.setSelectionRange(0, input.value.length);
+      status.textContent = (await copyText(input.value))
+        ? 'Link copied! Paste it in a message.'
+        : 'Press and hold the link above, then choose Copy.';
+    });
+    const nativeShare = box.querySelector('.share-native');
+    if (navigator.share) {
+      nativeShare.hidden = false;
+      nativeShare.addEventListener('click', async () => {
+        try {
+          await navigator.share({ title: 'A letter for you 💌', url: input.value });
+        } catch (error) {
+          // user closed the share sheet
+        }
+      });
+    }
+    box.querySelector('.share-close').addEventListener('click', () => box.remove());
+  }
+
+  box.querySelector('.share-url').value = shareUrl;
+  box.querySelector('.share-status').textContent = alreadyCopied
+    ? 'Link copied! Paste it in a message.'
+    : 'Tap Copy or Share to send this link.';
 }
 
 function buildFoldedLetter(card, letterText) {

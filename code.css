@@ -1013,3 +1013,53 @@ body {
   text-shadow: 0 2px 6px rgba(200, 95, 138, 0.25);
   will-change: transform, opacity;
 }
+
+/* Link box shown after pressing Copy Link */
+.share-box {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px dashed rgba(200, 95, 138, 0.45);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.share-url {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  padding: 0.55rem 0.85rem;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.share-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.share-buttons button {
+  border: 1px solid rgba(122, 45, 77, 0.2);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #d66d93, #a7446d);
+  color: #fff;
+  padding: 0.45rem 1rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.share-buttons .share-close {
+  margin-left: auto;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--rose-dark);
+}
+
+.share-status {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
