@@ -29,7 +29,6 @@ const fromInput = document.getElementById('fromInput');
 const occasionInput = document.getElementById('occasionInput');
 const categoryInput = document.getElementById('categoryInput');
 const themeInput = document.getElementById('themeInput');
-const unlockAtInput = document.getElementById('unlockAtInput');
 const photoInput = document.getElementById('photoInput');
 const audioInput = document.getElementById('audioInput');
 const recordButton = document.getElementById('recordButton');
@@ -66,7 +65,6 @@ function normalizeLetters(list) {
     message: letter.message || 'I love you more than words could ever say.',
     category: letter.category || 'General',
     theme: letter.theme || 'romantic',
-    unlockAt: letter.unlockAt || '',
     photoUrl: letter.photoUrl || '',
     audioUrl: letter.audioUrl || ''
   }));
@@ -90,10 +88,9 @@ async function getSharedLetter() {
           message: parsedLetter[3],
           category: parsedLetter[4],
           theme: parsedLetter[5],
-          unlockAt: parsedLetter[6],
-          photoUrl: parsedLetter[7],
-          audioUrl: parsedLetter[8],
-          id: parsedLetter[9]
+          photoUrl: parsedLetter[6],
+          audioUrl: parsedLetter[7],
+          id: parsedLetter[8]
         }
       : parsedLetter;
 
@@ -129,7 +126,6 @@ async function getShareUrl(letter) {
     letter.message,
     letter.category,
     letter.theme,
-    letter.unlockAt,
     letter.photoUrl,
     letter.audioUrl,
     letter.id
@@ -168,10 +164,9 @@ async function getSharedLetters() {
           message: letter[3],
           category: letter[4],
           theme: letter[5],
-          unlockAt: letter[6],
-          photoUrl: letter[7],
-          audioUrl: letter[8],
-          id: letter[9]
+          photoUrl: letter[6],
+          audioUrl: letter[7],
+          id: letter[8]
         };
       }
 
@@ -193,7 +188,6 @@ function saveDraft() {
     occasion: occasionInput.value,
     category: categoryInput.value,
     theme: themeInput.value,
-    unlockAt: unlockAtInput.value
   }));
 
   if (draftStatus) draftStatus.textContent = 'Draft saved automatically.';
@@ -214,7 +208,6 @@ function restoreDraft() {
     occasionInput.value = draft.occasion || '';
     categoryInput.value = draft.category || 'General';
     themeInput.value = draft.theme || 'romantic';
-    unlockAtInput.value = draft.unlockAt || '';
     if (draftStatus) draftStatus.textContent = 'Draft restored.';
   } catch (error) {
     console.warn('Could not restore draft:', error);
@@ -255,20 +248,6 @@ function createParagraphs(text) {
     .join('');
 }
 
-function formatCountdown(unlockAt) {
-  const milliseconds = unlockAt - Date.now();
-  if (milliseconds <= 0) return '';
-
-  const totalMinutes = Math.ceil(milliseconds / 60000);
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
-
-  if (days) return `${days}d ${hours}h`;
-  if (hours) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
-}
-
 function applyRecipientPresentation(letter) {
   if (!recipientTitle || !recipientSubtitle) return;
 
@@ -282,39 +261,9 @@ function bindLetterCard(card, letter) {
   const envelope = card.querySelector('.envelope');
   const copyLinkButton = card.querySelector('.copy-link');
   const paper = card.querySelector('.env-paper');
-  const scheduleCountdown = card.querySelector('.schedule-countdown');
   let busy = false;
-  let scheduleTimer = null;
-
-  const updateSchedule = () => {
-    if (!isRecipientPage || !letter.unlockAt) return;
-
-    const unlockAt = new Date(letter.unlockAt).getTime();
-    if (!Number.isFinite(unlockAt)) return;
-
-    if (unlockAt <= Date.now()) {
-      card.classList.remove('is-scheduled');
-      envelope.setAttribute('aria-disabled', 'false');
-      if (scheduleCountdown) scheduleCountdown.hidden = true;
-      if (scheduleTimer) window.clearInterval(scheduleTimer);
-      return;
-    }
-
-    card.classList.add('is-scheduled');
-    envelope.setAttribute('aria-disabled', 'true');
-    if (scheduleCountdown) {
-      scheduleCountdown.hidden = false;
-      scheduleCountdown.textContent = `Unlocks in ${formatCountdown(unlockAt)}`;
-    }
-  };
-
-  if (isRecipientPage && letter.unlockAt) {
-    updateSchedule();
-    scheduleTimer = window.setInterval(updateSchedule, 60000);
-  }
 
   const toggleCard = () => {
-    if (card.classList.contains('is-scheduled')) return;
     const isOpen = card.classList.contains('is-open');
 
     document.querySelectorAll('.letter-card').forEach((item) => {
@@ -465,7 +414,6 @@ function buildLetterCard(letter) {
   const safeMessage = (letter.message || 'I love you more than words could ever say.').trim() || 'I love you more than words could ever say.';
 
   card.classList.add(`theme-${letter.theme || 'romantic'}`);
-  card.dataset.unlockAt = letter.unlockAt || '';
 
   const reactionMarkup = isRecipientPage
     ? `<div class="reaction-actions" aria-label="React to this letter">
@@ -489,7 +437,6 @@ function buildLetterCard(letter) {
       <span class="seal">❤</span>
       <span class="open-label">
         <span>${escapeHtml(safeOccasion)} · ${escapeHtml(safeRecipient)}</span>
-        <span class="schedule-countdown" hidden></span>
       </span>
     </div>
 
@@ -869,7 +816,6 @@ if (letterForm) {
       message: letterInput.value.trim() || 'I love you more than words could ever say.',
       category: categoryInput.value || 'General',
       theme: themeInput.value || 'romantic',
-      unlockAt: unlockAtInput.value || ''
     };
     const newId = generateLetterId();
 
@@ -899,7 +845,6 @@ if (letterForm) {
       occasionInput.value = '';
       categoryInput.value = 'General';
       themeInput.value = 'romantic';
-      unlockAtInput.value = '';
       pendingPhotoFile = null;
       pendingAudioFile = null;
       photoInput.value = '';

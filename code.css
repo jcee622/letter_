@@ -539,23 +539,6 @@ body {
   transition: opacity 0.2s ease;
 }
 
-.schedule-countdown {
-  display: block;
-  margin-top: 4px;
-  color: var(--theme-rose, var(--rose-dark));
-  font-size: 0.62rem;
-  letter-spacing: 0.08rem;
-}
-
-.letter-card.is-scheduled .env-paper,
-.letter-card.is-scheduled .seal {
-  opacity: 0.55;
-}
-
-.letter-card.is-scheduled .envelope {
-  cursor: not-allowed;
-}
-
 .letter-card.is-open .envelope {
   margin-top: 112px;
   transition-delay: 0.15s;
