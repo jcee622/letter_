@@ -10,12 +10,16 @@ let archiveLetters = [];
 const FIREBASE_PROJECT_ID = 'open-when-letters-a64ec';
 const FIREBASE_API_KEY = 'AIzaSyC7vpHLps98cKuhHs6HCxX1QW9UalZhWAE';
 
+// Short random id (8 letters/digits) so share links stay short.
 function generateLetterId() {
-  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-    return window.crypto.randomUUID();
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const bytes = new Uint8Array(8);
+  if (window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    bytes.forEach((_, index) => { bytes[index] = Math.floor(Math.random() * 256); });
   }
-
-  return `letter-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
 }
 
 const letterForm = document.getElementById('letterForm');
@@ -129,7 +133,8 @@ async function ensureLetterIsShared(letter) {
 }
 
 async function getShareUrl(letter) {
-  const sharePath = window.location.pathname.replace(/[^/]*$/, 'recipient.html');
+  // GitHub Pages serves recipient.html at /recipient, so drop the extension.
+  const sharePath = window.location.pathname.replace(/[^/]*$/, 'recipient');
   const baseUrl = `${window.location.origin}${sharePath}`;
 
   if (await ensureLetterIsShared(letter)) {
@@ -544,7 +549,7 @@ function buildLetterCard(letter) {
     : '';
   const actionMarkup = `<div class="card-actions">
     ${reactionMarkup}
-    <button type="button" class="copy-link" data-letter-id="${escapeHtml(letter.id)}">Copy Link</button>
+    ${isRecipientPage ? '' : `<button type="button" class="copy-link" data-letter-id="${escapeHtml(letter.id)}">Copy Link</button>`}
   </div>`;
 
   card.innerHTML = `
