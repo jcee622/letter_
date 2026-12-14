@@ -657,7 +657,7 @@ async function uploadMedia(file, letterId) {
 
 async function initializeFirebase() {
   try {
-    firebaseSdk = await import('./firebase.js?v=13');
+    firebaseSdk = await import('./firebase.js?v=15');
   } catch (error) {
     console.error('Firebase could not be initialized:', error);
     showGridMessage('Firebase could not be loaded.');
