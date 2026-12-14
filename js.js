@@ -7,10 +7,6 @@ let unsubscribeLegacyLetters = null;
 let legacyLetters = [];
 let userLetters = [];
 let archiveLetters = [];
-let pendingPhotoFile = null;
-let pendingAudioFile = null;
-let mediaRecorder = null;
-let recordingChunks = [];
 const FIREBASE_PROJECT_ID = 'open-when-letters-a64ec';
 const FIREBASE_API_KEY = 'AIzaSyC7vpHLps98cKuhHs6HCxX1QW9UalZhWAE';
 
@@ -29,10 +25,6 @@ const fromInput = document.getElementById('fromInput');
 const occasionInput = document.getElementById('occasionInput');
 const categoryInput = document.getElementById('categoryInput');
 const themeInput = document.getElementById('themeInput');
-const photoInput = document.getElementById('photoInput');
-const audioInput = document.getElementById('audioInput');
-const recordButton = document.getElementById('recordButton');
-const recordStatus = document.getElementById('recordStatus');
 const draftStatus = document.getElementById('draftStatus');
 const clearDraftButton = document.getElementById('clearDraftButton');
 const letterSearch = document.getElementById('letterSearch');
@@ -64,9 +56,7 @@ function normalizeLetters(list) {
     occasion: letter.occasion || 'Open when',
     message: letter.message || 'I love you more than words could ever say.',
     category: letter.category || 'General',
-    theme: letter.theme || 'romantic',
-    photoUrl: letter.photoUrl || '',
-    audioUrl: letter.audioUrl || ''
+    theme: letter.theme || 'romantic'
   }));
 }
 
@@ -88,8 +78,6 @@ async function getSharedLetter() {
           message: parsedLetter[3],
           category: parsedLetter[4],
           theme: parsedLetter[5],
-          photoUrl: parsedLetter[6],
-          audioUrl: parsedLetter[7],
           id: parsedLetter[8]
         }
       : parsedLetter;
@@ -126,8 +114,8 @@ async function getShareUrl(letter) {
     letter.message,
     letter.category,
     letter.theme,
-    letter.photoUrl,
-    letter.audioUrl,
+    '',
+    '',
     letter.id
   ];
   const compressedLetter = await compressText(JSON.stringify(compactLetter));
@@ -164,8 +152,6 @@ async function getSharedLetters() {
           message: letter[3],
           category: letter[4],
           theme: letter[5],
-          photoUrl: letter[6],
-          audioUrl: letter[7],
           id: letter[8]
         };
       }
@@ -222,11 +208,6 @@ function clearDraft() {
   if (categoryInput) categoryInput.value = 'General';
   if (themeInput) themeInput.value = 'romantic';
   if (draftStatus) draftStatus.textContent = 'Draft cleared.';
-  pendingPhotoFile = null;
-  pendingAudioFile = null;
-  if (photoInput) photoInput.value = '';
-  if (audioInput) audioInput.value = '';
-  if (recordStatus) recordStatus.textContent = '';
   resizeMessageBox();
 }
 
@@ -239,15 +220,6 @@ function escapeHtml(value) {
     .replace(/'/g, '&#039;');
 }
 
-function createParagraphs(text) {
-  return text
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean)
-    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, '<br>')}</p>`)
-    .join('');
-}
-
 function applyRecipientPresentation(letter) {
   if (!recipientTitle || !recipientSubtitle) return;
 
@@ -256,7 +228,6 @@ function applyRecipientPresentation(letter) {
   recipientSubtitle.textContent = `A special collection made just for ${recipient}.`;
   document.title = `For ${recipient}`;
 }
-
 function bindLetterCard(card, letter) {
   const envelope = card.querySelector('.envelope');
   const copyLinkButton = card.querySelector('.copy-link');
@@ -351,7 +322,7 @@ function bindLetterCard(card, letter) {
   }
 }
 
-function buildFoldedLetter(card, letterText, letter) {
+function buildFoldedLetter(card, letterText) {
   const paper = card.querySelector('.env-paper');
   const panelHeight = 176;
 
@@ -367,20 +338,8 @@ function buildFoldedLetter(card, letterText, letter) {
     text.textContent = `❤\n${letterText}`;
 
     panel.appendChild(text);
-    if (index === 0) panel.insertAdjacentHTML('beforeend', getMediaMarkup(letter));
     paper.appendChild(panel);
     return text;
-  }
-
-  function getMediaMarkup(letter) {
-    const photo = letter.photoUrl
-      ? `<img class="letter-photo" src="${escapeHtml(letter.photoUrl)}" alt="Photo attached to this letter" />`
-      : '';
-    const audio = letter.audioUrl
-      ? `<audio class="letter-audio" controls preload="metadata" src="${escapeHtml(letter.audioUrl)}"></audio>`
-      : '';
-
-    return `${photo}${audio}`;
   }
 
   const letterLength = makePanel(0).offsetHeight + 44;
@@ -409,9 +368,7 @@ function buildLetterCard(letter) {
   card.dataset.letterId = letter.id;
 
   const safeRecipient = (letter.recipient || 'Boss').trim() || 'Boss';
-  const safeSender = (letter.sender || 'Your person').trim() || 'Your person';
   const safeOccasion = (letter.occasion || 'Open when').trim() || 'Open when';
-  const safeMessage = (letter.message || 'I love you more than words could ever say.').trim() || 'I love you more than words could ever say.';
 
   card.classList.add(`theme-${letter.theme || 'romantic'}`);
 
@@ -454,7 +411,7 @@ function renderLetterCards(letters, updateArchive = true) {
   letters.forEach((letter) => {
     const card = buildLetterCard(letter);
     lettersGrid.appendChild(card);
-    buildFoldedLetter(card, getLetterText(letter), letter);
+    buildFoldedLetter(card, getLetterText(letter));
   });
 }
 
@@ -500,6 +457,14 @@ function lettersCollection() {
 
 function legacyLettersCollection() {
   return firebaseSdk.collection(firebaseSdk.db, 'letters');
+}
+
+function sortLetters(letters) {
+  return letters.sort((a, b) => {
+    const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+    const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+    return bTime - aTime;
+  });
 }
 
 function mergeSavedLetters() {
@@ -568,14 +533,6 @@ async function loadLegacyLettersViaRest() {
   }
 }
 
-function sortLetters(letters) {
-  return letters.sort((a, b) => {
-    const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-    const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
-    return bTime - aTime;
-  });
-}
-
 function startLettersListener() {
   if (!currentUser) {
     showGridMessage('Sign in to load your letters.');
@@ -642,22 +599,9 @@ function setupAuth() {
   });
 }
 
-async function uploadMedia(file, letterId) {
-  if (!file) return '';
-  if (file.size > 8 * 1024 * 1024) {
-    throw new Error('Media files must be smaller than 8 MB.');
-  }
-
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-');
-  const path = `letters/${currentUser.uid}/${letterId}/${Date.now()}-${safeName}`;
-  const fileRef = firebaseSdk.ref(firebaseSdk.storage, path);
-  await firebaseSdk.uploadBytes(fileRef, file);
-  return firebaseSdk.getDownloadURL(fileRef);
-}
-
 async function initializeFirebase() {
   try {
-    firebaseSdk = await import('./firebase.js?v=15');
+    firebaseSdk = await import('./firebase.js?v=16');
   } catch (error) {
     console.error('Firebase could not be initialized:', error);
     showGridMessage('Firebase could not be loaded.');
@@ -684,72 +628,6 @@ async function renderLetters() {
   }
 
   showGridMessage('No letter link found.');
-}
-
-function setPendingMedia(file, kind) {
-  if (!file) return;
-  if (file.size > 8 * 1024 * 1024) {
-    if (recordStatus) recordStatus.textContent = 'Media files must be smaller than 8 MB.';
-    return;
-  }
-
-  if (kind === 'photo') {
-    pendingPhotoFile = file;
-  } else {
-    pendingAudioFile = file;
-  }
-}
-
-if (photoInput) {
-  photoInput.addEventListener('change', () => {
-    setPendingMedia(photoInput.files[0], 'photo');
-  });
-}
-
-if (audioInput) {
-  audioInput.addEventListener('change', () => {
-    setPendingMedia(audioInput.files[0], 'audio');
-    if (recordStatus) recordStatus.textContent = 'Audio file ready.';
-  });
-}
-
-if (recordButton) {
-  recordButton.addEventListener('click', async () => {
-    if (mediaRecorder && mediaRecorder.state === 'recording') {
-      mediaRecorder.stop();
-      recordButton.textContent = 'Start recording';
-      if (recordStatus) recordStatus.textContent = 'Voice note saved.';
-      return;
-    }
-
-    if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
-      if (recordStatus) recordStatus.textContent = 'Voice recording is not supported in this browser.';
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorder = new MediaRecorder(stream);
-      recordingChunks = [];
-      mediaRecorder.addEventListener('dataavailable', (event) => {
-        if (event.data.size) recordingChunks.push(event.data);
-      });
-      mediaRecorder.addEventListener('stop', () => {
-        const blob = new Blob(recordingChunks, {
-          type: mediaRecorder.mimeType || 'audio/webm'
-        });
-        pendingAudioFile = new File([blob], 'voice-note.webm', {
-          type: blob.type
-        });
-        stream.getTracks().forEach((track) => track.stop());
-      });
-      mediaRecorder.start();
-      recordButton.textContent = 'Stop recording';
-      if (recordStatus) recordStatus.textContent = 'Recording...';
-    } catch (error) {
-      if (recordStatus) recordStatus.textContent = 'Microphone access was not available.';
-    }
-  });
 }
 
 if (clearDraftButton) {
@@ -823,16 +701,10 @@ if (letterForm) {
     submitButton.disabled = true;
     setAuthError('');
     try {
-      const [photoUrl, audioUrl] = await Promise.all([
-        uploadMedia(pendingPhotoFile, newId),
-        uploadMedia(pendingAudioFile, newId)
-      ]);
       await firebaseSdk.setDoc(
         firebaseSdk.doc(firebaseSdk.db, 'users', currentUser.uid, 'letters', newId),
         {
           ...newLetter,
-          photoUrl,
-          audioUrl,
           createdAt: firebaseSdk.serverTimestamp()
         }
       );
@@ -845,11 +717,6 @@ if (letterForm) {
       occasionInput.value = '';
       categoryInput.value = 'General';
       themeInput.value = 'romantic';
-      pendingPhotoFile = null;
-      pendingAudioFile = null;
-      photoInput.value = '';
-      audioInput.value = '';
-      if (recordStatus) recordStatus.textContent = '';
       resizeMessageBox();
     } catch (error) {
       setAuthError(`Could not save your letter: ${error.message}`);
