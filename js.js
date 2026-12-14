@@ -537,6 +537,49 @@ async function loadLegacyLettersViaRest() {
   }
 }
 
+const publishAttempted = new Set();
+
+// Copy each of the signed-in user's letters into the public "letters"
+// collection so short ?id= links sent earlier open on other devices.
+async function publishMissingLetters() {
+  const publicIds = new Set(legacyLetters.map((letter) => letter.id));
+  const missing = userLetters.filter(
+    (letter) => !publicIds.has(letter.id) && !publishAttempted.has(letter.id)
+  );
+  if (!missing.length) return;
+
+  let failed = 0;
+  let lastError = null;
+  for (const letter of missing) {
+    publishAttempted.add(letter.id);
+    try {
+      await firebaseSdk.setDoc(firebaseSdk.doc(firebaseSdk.db, 'letters', letter.id), {
+        recipient: letter.recipient || '',
+        sender: letter.sender || '',
+        occasion: letter.occasion || '',
+        message: letter.message || '',
+        category: letter.category || 'General',
+        theme: letter.theme || 'romantic',
+        createdAt: letter.createdAt || firebaseSdk.serverTimestamp()
+      });
+    } catch (error) {
+      failed += 1;
+      lastError = error;
+    }
+  }
+
+  if (failed) {
+    console.error('Could not share letters:', lastError);
+    setAuthError(
+      `${failed} letter(s) could not be shared, so their old links won't open on other devices. `
+      + `Firebase said: ${lastError.message}. Signed in as ${currentUser.email}; `
+      + 'the Firestore rules only allow the email listed in firestore.rules to share letters.'
+    );
+  } else if (storageStatus) {
+    storageStatus.textContent = `Shared ${missing.length} letter(s). Their links now open on any device.`;
+  }
+}
+
 function startLettersListener() {
   if (!currentUser) {
     showGridMessage('Sign in to load your letters.');
@@ -550,6 +593,7 @@ function startLettersListener() {
       id: item.id
     }));
     mergeSavedLetters();
+    publishMissingLetters();
   }, (error) => {
     console.error('Could not load letters:', error);
     showGridMessage('The letters could not be loaded right now.');
