@@ -628,7 +628,20 @@ async function renderLetters() {
   const sharedLetter = idLetter || await getSharedLetter();
   const sharedLetters = await getSharedLetters();
   const linkLetters = sharedLetters?.length ? sharedLetters : (sharedLetter ? [sharedLetter] : null);
+
+  lettersGrid.classList.toggle('single-letter', Boolean(sharedLetter));
+
+  if (linkLetters) {
+    renderLetterCards(linkLetters);
+    applyRecipientPresentation(linkLetters[0]);
+    return;
+  }
+
+  showGridMessage(letterId
+    ? 'This letter could not be found. It may not have been shared yet.'
+    : 'No letter link found.');
 }
+
 if (clearDraftButton) {
   clearDraftButton.addEventListener('click', clearDraft);
 }
@@ -728,4 +741,14 @@ if (letterForm) {
       submitButton.disabled = false;
     }
   });
+}
+
+restoreDraft();
+resizeMessageBox();
+
+if (isRecipientPage) {
+  renderLetters();
+} else {
+  showGridMessage('Loading letters...');
+  initializeFirebase();
 }
