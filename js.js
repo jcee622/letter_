@@ -105,36 +105,12 @@ async function compressText(text) {
     .replace(/=+$/g, '');
 }
 
-async function ensureLetterIsShared(letter) {
-  if (legacyLetters.some((item) => item.id === letter.id)) return true;
-  if (!firebaseSdk || !currentUser) return false;
-
-  try {
-    await firebaseSdk.setDoc(firebaseSdk.doc(firebaseSdk.db, 'letters', letter.id), {
-      recipient: letter.recipient,
-      sender: letter.sender,
-      occasion: letter.occasion,
-      message: letter.message,
-      category: letter.category,
-      theme: letter.theme,
-      createdAt: firebaseSdk.serverTimestamp()
-    });
-    return true;
-  } catch (error) {
-    console.warn('Could not publish letter to the shared list:', error);
-    return false;
-  }
-}
-
 async function getShareUrl(letter) {
   const sharePath = window.location.pathname.replace(/[^/]*$/, 'recipient.html');
   const baseUrl = `${window.location.origin}${sharePath}`;
 
-  if (isRecipientPage || await ensureLetterIsShared(letter)) {
-    return `${baseUrl}?id=${encodeURIComponent(letter.id)}`;
-  }
-
-  // Fallback: put the whole letter in the link so it opens without the database.
+  // The whole letter travels inside the link, so it opens on any device
+  // even if the letter was never saved to the shared database list.
   const compactLetter = [
     letter.recipient,
     letter.sender,
@@ -629,7 +605,7 @@ function setupAuth() {
 
 async function initializeFirebase() {
   try {
-    firebaseSdk = await import('./firebase.js?v=17');
+    firebaseSdk = await import('./firebase.js?v=17  ');
   } catch (error) {
     console.error('Firebase could not be initialized:', error);
     showGridMessage('Firebase could not be loaded.');
