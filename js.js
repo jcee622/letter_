@@ -105,12 +105,39 @@ async function compressText(text) {
     .replace(/=+$/g, '');
 }
 
+// Make sure the letter is in the public "letters" collection, so a short
+// ?id= link can load it on any device.
+async function ensureLetterIsShared(letter) {
+  if (letter.isPublic || legacyLetters.some((item) => item.id === letter.id)) return true;
+  if (isRecipientPage || !firebaseSdk || !currentUser) return false;
+
+  try {
+    await firebaseSdk.setDoc(firebaseSdk.doc(firebaseSdk.db, 'letters', letter.id), {
+      recipient: letter.recipient || '',
+      sender: letter.sender || '',
+      occasion: letter.occasion || '',
+      message: letter.message || '',
+      category: letter.category || 'General',
+      theme: letter.theme || 'romantic',
+      createdAt: letter.createdAt || firebaseSdk.serverTimestamp()
+    });
+    return true;
+  } catch (error) {
+    console.warn('Could not share letter, using a full-text link instead:', error);
+    return false;
+  }
+}
+
 async function getShareUrl(letter) {
   const sharePath = window.location.pathname.replace(/[^/]*$/, 'recipient.html');
   const baseUrl = `${window.location.origin}${sharePath}`;
 
-  // The whole letter travels inside the link, so it opens on any device
-  // even if the letter was never saved to the shared database list.
+  if (await ensureLetterIsShared(letter)) {
+    return `${baseUrl}?id=${encodeURIComponent(letter.id)}`;
+  }
+
+  // Fallback: the whole letter travels inside the (longer) link, so it still
+  // opens on any device even though it is not in the shared list.
   const compactLetter = [
     letter.recipient,
     letter.sender,
@@ -232,6 +259,41 @@ function applyRecipientPresentation(letter) {
   recipientSubtitle.textContent = `A special collection made just for ${recipient}.`;
   document.title = `For ${recipient}`;
 }
+const FIREWORK_SHAPES = ['❤', '💖', '💕', '✨', '🌸', '⭐', '💗', '🎀', '🦋', '💌'];
+
+// A little firework of hearts, flowers and sparkles bursting from (x, y).
+function celebrate(x, y) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!document.body.animate) return;
+
+  const pieceCount = 28;
+  for (let index = 0; index < pieceCount; index++) {
+    const piece = document.createElement('span');
+    piece.className = 'firework-piece';
+    piece.textContent = FIREWORK_SHAPES[Math.floor(Math.random() * FIREWORK_SHAPES.length)];
+    piece.style.left = `${x}px`;
+    piece.style.top = `${y}px`;
+    piece.style.fontSize = `${14 + Math.random() * 16}px`;
+    document.body.appendChild(piece);
+
+    const angle = (index / pieceCount) * Math.PI * 2 + Math.random() * 0.4;
+    const distance = 80 + Math.random() * 110;
+    const dx = Math.cos(angle) * distance;
+    const dy = Math.sin(angle) * distance;
+    const spin = (Math.random() - 0.5) * 540;
+
+    piece.animate([
+      { transform: 'translate(-50%, -50%) scale(0.2) rotate(0deg)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.1) rotate(${spin / 2}deg)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(calc(-50% + ${dx * 1.15}px), calc(-50% + ${dy * 1.15 + 90}px)) scale(0.7) rotate(${spin}deg)`, opacity: 0 }
+    ], {
+      duration: 1300 + Math.random() * 600,
+      easing: 'cubic-bezier(.15,.7,.3,1)',
+      delay: Math.random() * 120
+    }).onfinish = () => piece.remove();
+  }
+}
+
 function bindLetterCard(card, letter) {
   const envelope = card.querySelector('.envelope');
   const copyLinkButton = card.querySelector('.copy-link');
@@ -250,6 +312,9 @@ function bindLetterCard(card, letter) {
     if (!isOpen) {
       card.classList.add('is-open');
       envelope.setAttribute('aria-expanded', 'true');
+      const seal = card.querySelector('.seal');
+      const box = (seal || envelope).getBoundingClientRect();
+      celebrate(box.left + box.width / 2, box.top + box.height / 2);
     }
   };
 
@@ -273,6 +338,9 @@ function bindLetterCard(card, letter) {
         const unfoldTime = sectionCount > 1 ? (sectionCount - 2) * 300 + 350 : 0;
         setTimeout(() => {
           card.classList.add('unfolded');
+          if (card.classList.contains('folded-letter')) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
           setTimeout(() => {
             busy = false;
           }, unfoldTime);
@@ -308,16 +376,35 @@ function bindLetterCard(card, letter) {
   if (copyLinkButton) {
     copyLinkButton.addEventListener('click', async (event) => {
       event.stopPropagation();
-      const shareUrl = await getShareUrl(letter);
+      copyLinkButton.textContent = 'Copying…';
+      const shareUrlPromise = getShareUrl(letter);
 
       try {
-        await navigator.clipboard.writeText(shareUrl);
+        if (window.ClipboardItem && navigator.clipboard?.write) {
+          // Safari only allows copying during the tap itself, so hand it a
+          // promise for the link instead of waiting for Firebase first.
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              'text/plain': shareUrlPromise.then((url) => new Blob([url], { type: 'text/plain' }))
+            })
+          ]);
+        } else {
+          await navigator.clipboard.writeText(await shareUrlPromise);
+        }
         copyLinkButton.textContent = 'Copied!';
         setTimeout(() => {
           copyLinkButton.textContent = 'Copy Link';
         }, 1200);
       } catch (error) {
-        copyLinkButton.textContent = 'Copy failed';
+        try {
+          await navigator.clipboard.writeText(await shareUrlPromise);
+          copyLinkButton.textContent = 'Copied!';
+        } catch (fallbackError) {
+          // Last resort: show the link so it can be copied by hand.
+          window.prompt('Copy this link:', await shareUrlPromise);
+          copyLinkButton.textContent = 'Copy Link';
+          return;
+        }
         setTimeout(() => {
           copyLinkButton.textContent = 'Copy Link';
         }, 1200);
@@ -350,11 +437,16 @@ function buildFoldedLetter(card, letterText) {
   const sectionCount = Math.ceil(letterLength / panelHeight);
   for (let index = 1; index < sectionCount; index++) makePanel(index);
 
-  paper.lastElementChild.style.setProperty(
-    '--fit',
-    `${Math.max(letterLength - (sectionCount - 1) * panelHeight, 44)}px`
-  );
+  const lastPanelHeight = Math.max(letterLength - (sectionCount - 1) * panelHeight, 44);
+  paper.lastElementChild.style.setProperty('--fit', `${lastPanelHeight}px`);
   card.classList.toggle('folded-letter', sectionCount > 1);
+
+  // Once unfolded, the paper (moved up 30px and scaled 1.08 around its centre)
+  // reaches below the envelope. Reserve that space so the card grows and the
+  // page scrolls instead of the letter covering the content below it.
+  const paperHeight = (sectionCount - 1) * panelHeight + lastPanelHeight;
+  const paperBottom = 72 + 1.08 * (paperHeight - 88);
+  card.style.setProperty('--unfold-extra', `${Math.max(0, Math.ceil(paperBottom - 200) + 24)}px`);
 }
 
 function getLetterText(letter) {
@@ -675,6 +767,7 @@ async function loadLetterById(id) {
       ])
     );
     letter.id = id;
+    letter.isPublic = true;
     return normalizeLetters([letter])[0];
   } catch (error) {
     console.warn('Could not load letter by id:', error);
