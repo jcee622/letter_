@@ -17,10 +17,17 @@ import {
   setDoc,
   writeBatch
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {
+  getDownloadURL,
+  getStorage,
+  ref,
+  uploadBytes
+} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const storage = getStorage(app);
 
 export {
   GoogleAuthProvider,
@@ -29,11 +36,15 @@ export {
   db,
   doc,
   getDocs,
+  getDownloadURL,
   onAuthStateChanged,
   onSnapshot,
   serverTimestamp,
+  storage,
+  ref,
   setDoc,
   signInWithPopup,
   signOut,
+  uploadBytes,
   writeBatch
 };

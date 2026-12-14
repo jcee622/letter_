@@ -45,6 +45,31 @@
             <label class="field-label" for="recipientInput">Who is this for?</label>
             <input id="recipientInput" type="text" value="Boss" placeholder= "Boss" />
 
+            <div class="meta-row">
+              <div class="meta-field">
+                <label class="field-label small" for="categoryInput">Category:</label>
+                <select id="categoryInput">
+                  <option value="General">General</option>
+                  <option value="When you miss me">When you miss me</option>
+                  <option value="When you need courage">When you need courage</option>
+                  <option value="When you're stressed">When you're stressed</option>
+                  <option value="When you need a smile">When you need a smile</option>
+                  <option value="For a birthday">For a birthday</option>
+                </select>
+              </div>
+
+              <div class="meta-field">
+                <label class="field-label small" for="themeInput">Theme:</label>
+                <select id="themeInput">
+                  <option value="romantic">Romantic</option>
+                  <option value="comforting">Comforting</option>
+                  <option value="funny">Funny</option>
+                  <option value="birthday">Birthday</option>
+                  <option value="friendship">Friendship</option>
+                </select>
+              </div>
+            </div>
+
             <label class="field-label" for="letterInput">Write Your Message</label>
             <div class="paper-note">
               <textarea id="letterInput" rows="12" placeholder="Write your message here..."></textarea>
@@ -60,6 +85,36 @@
                 <label class="field-label small" for="occasionInput">Open When:</label>
                 <input id="occasionInput" type="text" placeholder="When you need a smile" />
               </div>
+            </div>
+
+            <div class="meta-row">
+              <div class="meta-field">
+                <label class="field-label small" for="unlockAtInput">Unlock on:</label>
+                <input id="unlockAtInput" type="datetime-local" />
+              </div>
+
+              <div class="meta-field">
+                <label class="field-label small" for="photoInput">Add a photo:</label>
+                <input id="photoInput" type="file" accept="image/*" />
+              </div>
+            </div>
+
+            <div class="meta-row">
+              <div class="meta-field">
+                <label class="field-label small" for="audioInput">Add audio:</label>
+                <input id="audioInput" type="file" accept="audio/*" />
+              </div>
+
+              <div class="meta-field">
+                <label class="field-label small">Record a voice note:</label>
+                <button type="button" class="account-button" id="recordButton">Start recording</button>
+                <p id="recordStatus" class="storage-status" aria-live="polite"></p>
+              </div>
+            </div>
+
+            <div class="draft-row">
+              <p id="draftStatus" class="storage-status" aria-live="polite">Your draft is saved automatically.</p>
+              <button type="button" class="account-button" id="clearDraftButton">Clear draft</button>
             </div>
 
             <button type="submit" class="seal-button">Seal the Letter 💌</button>
@@ -79,9 +134,24 @@
         <p id="storageStatus" class="storage-status">Letters are saved on this device. Use Copy Link to open one elsewhere.</p>
       </div>
 
+      <section class="archive-tools" aria-label="Filter saved letters">
+        <label for="letterSearch">Search letters</label>
+        <input id="letterSearch" type="search" placeholder="Search recipient, sender, occasion, or message" />
+        <label for="categoryFilter">Category</label>
+        <select id="categoryFilter">
+          <option value="">All categories</option>
+          <option value="General">General</option>
+          <option value="When you miss me">When you miss me</option>
+          <option value="When you need courage">When you need courage</option>
+          <option value="When you're stressed">When you're stressed</option>
+          <option value="When you need a smile">When you need a smile</option>
+          <option value="For a birthday">For a birthday</option>
+        </select>
+      </section>
+
       <section class="letters-grid" id="lettersGrid"></section>
     </main>
 
-    <script src="js.js?v=2"></script>
+    <script src="js.js?v=3"></script>
   </body>
 </html>
