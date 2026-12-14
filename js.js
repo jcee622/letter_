@@ -218,20 +218,21 @@ function restoreDraft() {
     console.warn('Could not restore draft:', error);
   }
 
-  function clearDraft() {
-    localStorage.removeItem(DRAFT_KEY);
-    if (letterForm) letterForm.reset();
-    if (recipientInput) recipientInput.value = 'Boss';
-    if (categoryInput) categoryInput.value = 'General';
-    if (themeInput) themeInput.value = 'romantic';
-    if (draftStatus) draftStatus.textContent = 'Draft cleared.';
-    pendingPhotoFile = null;
-    pendingAudioFile = null;
-    if (photoInput) photoInput.value = '';
-    if (audioInput) audioInput.value = '';
-    if (recordStatus) recordStatus.textContent = '';
-    resizeMessageBox();
-  }
+}
+
+function clearDraft() {
+  localStorage.removeItem(DRAFT_KEY);
+  if (letterForm) letterForm.reset();
+  if (recipientInput) recipientInput.value = 'Boss';
+  if (categoryInput) categoryInput.value = 'General';
+  if (themeInput) themeInput.value = 'romantic';
+  if (draftStatus) draftStatus.textContent = 'Draft cleared.';
+  pendingPhotoFile = null;
+  pendingAudioFile = null;
+  if (photoInput) photoInput.value = '';
+  if (audioInput) audioInput.value = '';
+  if (recordStatus) recordStatus.textContent = '';
+  resizeMessageBox();
 }
 
 function escapeHtml(value) {
