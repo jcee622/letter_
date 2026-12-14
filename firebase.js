@@ -3,8 +3,9 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/fireba
 import {
   GoogleAuthProvider,
   getAuth,
+  getRedirectResult,
   onAuthStateChanged,
-  signInWithPopup,
+  signInWithRedirect,
   signOut
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {
@@ -37,13 +38,14 @@ export {
   doc,
   getDocs,
   getDownloadURL,
+  getRedirectResult,
   onAuthStateChanged,
   onSnapshot,
   serverTimestamp,
   storage,
   ref,
   setDoc,
-  signInWithPopup,
+  signInWithRedirect,
   signOut,
   uploadBytes,
   writeBatch
